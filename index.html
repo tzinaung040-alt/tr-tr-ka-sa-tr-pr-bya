@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Growing Mushroom Miracle</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      overflow: hidden;
+      font-family: 'Courier New', Courier, monospace;
+      position: relative;
+    }
+
+    #splatterCanvas, #fireworksCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #splatterCanvas { z-index: 0; }
+    #fireworksCanvas { z-index: 40; }
+
+    .ending-container {
+      position: absolute;
+      top: 13%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 20;
+      width: 92%;
+      max-width: 560px;
+      transition: opacity 0.5s ease;
+    }
+
+    .instruction-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.5rem;
+      max-width: 100%;
+    }
+
+    .typing-text {
+      color: #fff;
+      font-size: 1.8rem;
+      font-weight: bold;
+      white-space: nowrap;
+      overflow: hidden;
+      width: 0;
+      animation: typingLine 1.8s steps(10, end) 2.5s forwards;
+    }
+
+    .cursor {
+      width: 12px;
+      height: 1.8rem;
+      background: #fff;
+      margin-left: 6px;
+      flex-shrink: 0;
+      opacity: 0;
+      animation: showCursor 0s 2.5s forwards, blink 0.8s infinite 2.5s;
+    }
+
+    .typing-text.new-text {
+      font-size: 1.55rem;
+      animation: typingLine 1.6s steps(16, end) forwards !important;
+    }
+    .typing-text.follow-text {
+      font-size: 1.2rem;
+      animation: typingLine 2s steps(28, end) forwards !important;
+    }
+    .typing-text.angry-text { animation: typingLine 1.5s steps(15, end) forwards !important; }
+    .typing-text.gift-text {
+      font-size: 1.25rem;
+      animation: typingLine 2s steps(26, end) forwards !important;
+    }
+
+    .choice-buttons {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 28px;
+      width: 100%;
+      max-width: 340px;
+      opacity: 0;
+      transform: translateY(15px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .choice-buttons.show { display: flex; opacity: 1; transform: translateY(0); }
+
+    .choice-btn {
+      background: transparent;
+      color: #fff;
+      border: 1.5px solid #fff;
+      padding: 12px 18px;
+      font-size: 1.05rem;
+      font-family: inherit;
+      font-weight: bold;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.25s ease, color 0.25s ease, transform 0.15s ease;
+    }
+    .choice-btn:hover { background: #fff; color: #000; }
+    .choice-btn:active { transform: scale(0.97); }
+
+    .mushroom-wrapper {
+      transform: translateY(120px);
+      animation: growUp 2.5s ease-out forwards;
+      transform-origin: bottom center;
+      z-index: 30;
+      transition: transform 1.2s cubic-bezier(0.25, 1, 0.5, 1), opacity 1s ease-in-out;
+    }
+    .mushroom-wrapper.hide-down {
+      transform: translateY(600px) !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .corner-mushroom {
+      position: fixed;
+      bottom: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform-origin: bottom center;
+      transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.8s ease;
+    }
+    .corner-mushroom.left { left: 2%; z-index: 25; transform: translateY(500px) rotate(22deg) scale(0.82); }
+    .corner-mushroom.right { right: 2%; z-index: 24; transform: translateY(500px) rotate(-22deg) scale(0.82); }
+    .corner-mushroom.left.show { opacity: 1; transform: translateY(105px) rotate(22deg) scale(0.82); }
+    .corner-mushroom.right.show { opacity: 1; transform: translateY(105px) rotate(-22deg) scale(0.82); }
+    .corner-mushroom.right .cap { background: #E07A8C; }
+    .corner-mushroom.right .stem { background: #5C3A1B; }
+
+    .mushroom { position: relative; display: flex; flex-direction: column; align-items: center; }
+    .cap {
+      width: 200px;
+      height: 140px;
+      background: #FFB6C1;
+      border-radius: 100px 100px 30px 30px;
+      position: relative;
+      z-index: 31;
+      cursor: pointer;
+      user-select: none;
+    }
+    .wobble { animation: wobbleAnim 0.4s ease-in-out; }
+
+    .stem {
+      width: 140px;
+      height: 350px;
+      background: #8B5A2B;
+      border-bottom-left-radius: 40px;
+      border-bottom-right-radius: 40px;
+      margin-top: -15px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+    }
+    .eye { width: 10px; height: 10px; background: #000; border-radius: 50%; position: absolute; top: 50px; }
+    .eye.left { left: 42px; }
+    .eye.right { right: 42px; }
+    .smile {
+      width: 26px;
+      height: 12px;
+      border-bottom: 4px solid #000;
+      border-radius: 0 0 15px 15px;
+      position: absolute;
+      top: 60px;
+    }
+
+    .gift-section {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 12;
+      pointer-events: none;
+    }
+    .gift-section.active { display: flex; }
+
+    .gift-box-wrapper {
+      margin-top: 40px;
+      transform: translateY(500px);
+      opacity: 0;
+      transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease;
+      z-index: 8;
+    }
+    .gift-box-wrapper.show { transform: translateY(45px); opacity: 1; }
+
+    .gift-box { display: flex; flex-direction: column; align-items: center; position: relative; }
+    .gift-lid, .gift-body { border: 2px solid #FFB6C1; position: relative; }
+    .gift-lid::before, .gift-body::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 100%;
+      background: #fff;
+    }
+    .gift-lid {
+      width: 156px;
+      height: 30px;
+      background: #FF6F91;
+      border-radius: 6px;
+      z-index: 10;
+      transform-origin: left bottom;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .gift-lid.open { transform: translate(-28px, -55px) rotate(-38deg); }
+    .gift-body {
+      width: 140px;
+      height: 85px;
+      background: #E05275;
+      border-radius: 0 0 10px 10px;
+      margin-top: -2px;
+      z-index: 6;
+    }
+
+    .mini-mushrooms-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      overflow: hidden;
+      transition: opacity 0.6s ease;
+    }
+    .mini-mushroom {
+      position: fixed;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: bottom center;
+      will-change: transform, opacity;
+    }
+    .mini-cap { width: 42px; height: 28px; border-radius: 21px 21px 8px 8px; z-index: 2; }
+    .mini-stem {
+      width: 26px;
+      height: 34px;
+      border-radius: 0 0 8px 8px;
+      margin-top: -4px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+    }
+    .mini-eye { width: 3px; height: 3px; background: #000; border-radius: 50%; position: absolute; top: 8px; }
+    .mini-eye.left { left: 7px; }
+    .mini-eye.right { right: 7px; }
+    .mini-smile {
+      width: 7px;
+      height: 4px;
+      border-bottom: 1.5px solid #000;
+      border-radius: 0 0 4px 4px;
+      position: absolute;
+      top: 11px;
+    }
+
+    @keyframes growUp {
+      0% { transform: translateY(600px) scaleY(0); opacity: 0; }
+      60% { opacity: 1; }
+      100% { transform: translateY(120px) scaleY(1); opacity: 1; }
+    }
+    @keyframes typingLine { from { width: 0; } to { width: 100%; } }
+    @keyframes showCursor { to { opacity: 1; } }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    @keyframes wobbleAnim {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      20% { transform: scale(1.15, 0.85) rotate(-5deg); }
+      40% { transform: scale(0.9, 1.1) rotate(5deg); }
+      60% { transform: scale(1.05, 0.95) rotate(-3deg); }
+      80% { transform: scale(0.98, 1.02) rotate(2deg); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="splatterCanvas"></canvas>
+  <canvas id="fireworksCanvas"></canvas>
+  <div class="mini-mushrooms-layer" id="miniMushroomsLayer"></div>
+
+  <div class="ending-container" id="endingContainer">
+    <div class="instruction-container">
+      <div class="typing-text" id="textElement">မှိုခေါင်းကိုထိ</div>
+      <div class="cursor"></div>
+    </div>
+    <div class="choice-buttons" id="choiceButtons">
+      <button class="choice-btn" id="btn1">xင်ခံချင်လို့</button>
+      <button class="choice-btn" id="btn2">"L33" တွေပြောနေတာလား</button>
+    </div>
+  </div>
+
+  <div class="gift-section" id="giftSection">
+    <div class="gift-box-wrapper" id="giftBoxWrapper">
+      <div class="gift-box">
+        <div class="gift-lid" id="giftLid"></div>
+        <div class="gift-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mushroom-wrapper" id="mushroomWrapper">
+    <div class="mushroom">
+      <div class="cap" id="mushroomCap"></div>
+      <div class="stem">
+        <div class="eye left"></div>
+        <div class="eye right"></div>
+        <div class="smile"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="corner-mushroom left" id="leftMushroom">
+    <div class="mushroom">
+      <div class="cap" id="leftCap"></div>
+      <div class="stem"><div class="eye left"></div><div class="eye right"></div><div class="smile"></div></div>
+    </div>
+  </div>
+
+  <div class="corner-mushroom right" id="rightMushroom">
+    <div class="mushroom">
+      <div class="cap" id="rightCap"></div>
+      <div class="stem"><div class="eye left"></div><div class="eye right"></div><div class="smile"></div></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const cap = $('mushroomCap'), leftCap = $('leftCap'), rightCap = $('rightCap');
+    const leftMushroom = $('leftMushroom'), rightMushroom = $('rightMushroom');
+    const mushroomWrapper = $('mushroomWrapper'), textElement = $('textElement');
+    const choiceButtons = $('choiceButtons'), btn1 = $('btn1'), btn2 = $('btn2');
+    const giftSection = $('giftSection'), giftBoxWrapper = $('giftBoxWrapper');
+    const giftLid = $('giftLid'), miniMushroomsLayer = $('miniMushroomsLayer');
+
+    const fireworksCanvas = $('fireworksCanvas'), ctx = fireworksCanvas.getContext('2d');
+    const splatterCanvas = $('splatterCanvas'), sCtx = splatterCanvas.getContext('2d');
+
+    let tapCount = 0, miracleTriggerCount = 0;
+    let particles = [], miniMushrooms = [], autoFireworkTimers = [], returnToMenuTimer = null;
+
+    function resizeCanvases() {
+      fireworksCanvas.width = splatterCanvas.width = innerWidth;
+      fireworksCanvas.height = splatterCanvas.height = innerHeight;
+    }
+    addEventListener('resize', resizeCanvases);
+    resizeCanvases();
+
+    function triggerWobble(el) {
+      el.classList.remove('wobble');
+      void el.offsetWidth;
+      el.classList.add('wobble');
+    }
+
+    function setText(msg, cls, size = '') {
+      textElement.classList.remove('new-text', 'follow-text', 'angry-text', 'gift-text');
+      textElement.style.fontSize = size;
+      textElement.style.animation = 'none';
+      void textElement.offsetHeight;
+      textElement.textContent = msg;
+      if (cls) textElement.classList.add(cls);
+      textElement.style.opacity = '1';
+    }
+
+    function showChoiceMenu() {
+      setText('တော်တော်ဖြစ်နေတာလား', 'new-text');
+
+      setTimeout(() => {
+        textElement.style.opacity = '0';
+        setTimeout(() => {
+          setText('ဘက်ဂရောင်းတောင်ပေကုန်ပြီ တော်တော့', 'follow-text');
+          choiceButtons.style.display = 'flex';
+          setTimeout(() => choiceButtons.classList.add('show'), 100);
+        }, 250);
+      }, 2200);
+    }
+
+    function resetSubScenes() {
+      autoFireworkTimers.forEach(clearTimeout);
+      autoFireworkTimers = [];
+      clearTimeout(returnToMenuTimer);
+      returnToMenuTimer = null;
+      leftMushroom.classList.remove('show');
+      rightMushroom.classList.remove('show');
+      giftBoxWrapper.classList.remove('show');
+      giftLid.classList.remove('open');
+      giftSection.classList.remove('active');
+      miniMushroomsLayer.style.opacity = '1';
+      miniMushroomsLayer.innerHTML = '';
+      miniMushrooms = [];
+    }
+
+    function runChoiceAction(fn) {
+      resetSubScenes();
+      choiceButtons.classList.remove('show');
+      choiceButtons.style.display = 'none';
+      textElement.style.opacity = '0';
+      setTimeout(fn, 300);
+    }
+
+    cap.addEventListener('click', () => {
+      if (miracleTriggerCount >= 4) return;
+      tapCount++;
+      triggerWobble(cap);
+      if (tapCount < 3) return;
+
+      tapCount = 0;
+      miracleTriggerCount++;
+      const r = cap.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top;
+
+      if (miracleTriggerCount === 1) spawnFireworks(x, y, 60, true);
+      else if (miracleTriggerCount === 2) spawnFireworks(x, y, 220, false);
+      else if (miracleTriggerCount === 3) { spawnFireworks(x, y, 300, false); createSplatters(x, y); }
+      else {
+        mushroomWrapper.classList.add('hide-down');
+        sCtx.clearRect(0, 0, splatterCanvas.width, splatterCanvas.height);
+        setTimeout(showChoiceMenu, 500);
+      }
+    });
+
+    btn1.addEventListener('click', () => runChoiceAction(() => {
+      setText('ရော့...အဝခံ', 'angry-text');
+      leftMushroom.classList.add('show');
+      rightMushroom.classList.add('show');
+
+      for (let i = 0; i < 3; i++) {
+        autoFireworkTimers.push(setTimeout(() => {
+          [leftCap, rightCap].forEach(c => {
+            triggerWobble(c);
+            const r = c.getBoundingClientRect();
+            spawnFireworks(r.left + r.width / 2, r.top, 120, false);
+          });
+        }, 1300 + i * 950));
+      }
+
+      returnToMenuTimer = setTimeout(() => {
+        leftMushroom.classList.remove('show');
+        rightMushroom.classList.remove('show');
+        textElement.style.opacity = '0';
+        setTimeout(showChoiceMenu, 800);
+      }, 4400);
+    }));
+
+    btn2.addEventListener('click', () => runChoiceAction(() => {
+      giftSection.classList.add('active');
+      requestAnimationFrame(() => requestAnimationFrame(() => giftBoxWrapper.classList.add('show')));
+
+      setTimeout(() => {
+        setText('ရော့မင်းအကြိုက်အများကြီးရှိသေးတယ်', 'gift-text', '1.25rem');
+        setTimeout(() => {
+          giftLid.classList.add('open');
+          const r = giftLid.getBoundingClientRect();
+          spawnOverflowingMushrooms(r.left + r.width / 2, r.top + 8, 32);
+
+          returnToMenuTimer = setTimeout(() => {
+            giftBoxWrapper.classList.remove('show');
+            miniMushroomsLayer.style.opacity = '0';
+            textElement.style.opacity = '0';
+            setTimeout(() => {
+              resetSubScenes();
+              showChoiceMenu();
+            }, 850);
+          }, 4400);
+        }, 1200);
+      }, 650);
+    }));
+
+    function spawnOverflowingMushrooms(ox, oy, count) {
+      const caps = ['#FFB6C1', '#FF9EB5', '#FFD1DC', '#E07A8C'];
+      const stems = ['#8B5A2B', '#734820', '#9E6B3B'];
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('div');
+        el.className = 'mini-mushroom';
+        el.innerHTML = `<div class="mini-cap" style="background:${caps[i % 4]}"></div><div class="mini-stem" style="background:${stems[i % 3]}"><div class="mini-eye left"></div><div class="mini-eye right"></div><div class="mini-smile"></div></div>`;
+        miniMushroomsLayer.appendChild(el);
+
+        const dir = (Math.random() - 0.5) * 2;
+        miniMushrooms.push({
+          el, x: ox + (Math.random() - 0.5) * 28, y: oy,
+          vx: dir * (Math.random() * 5.2 + 2.2),
+          vy: -(Math.random() * 6.8 + 5.2),
+          g: 0.28, s: Math.random() * 0.35 + 0.65,
+          rot: dir * (Math.random() * 24 + 8),
+          vRot: dir * (Math.random() * 2.4 + 0.8),
+          on: false, t: performance.now() + i * 50
+        });
+      }
+    }
+
+    function spawnFireworks(x, y, count, straightUp) {
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * (Math.PI * 0.75);
+        const spd = Math.random() * 9 + 6;
+        particles.push({
+          x, y,
+          vx: straightUp ? (Math.random() - 0.5) * 2.5 : Math.cos(ang) * spd,
+          vy: straightUp ? -(Math.random() * 12 + 8) : Math.sin(ang) * spd,
+          size: Math.random() * 3 + 2,
+          alpha: 1,
+          gravity: straightUp ? 0.1 : 0.22,
+          decay: Math.random() * 0.015 + 0.008
+        });
+      }
+    }
+
+    function createSplatters(cx, cy) {
+      for (let i = 0; i < 20; i++) {
+        const ang = Math.random() * Math.PI * 2, dist = Math.random() * 300 + 40;
+        const x = cx + Math.cos(ang) * dist, y = cy + Math.sin(ang) * dist - 80, r = Math.random() * 22 + 8;
+        sCtx.save();
+        sCtx.fillStyle = 'rgba(255,255,255,0.85)';
+        sCtx.beginPath(); sCtx.arc(x, y, r, 0, Math.PI * 2); sCtx.fill();
+
+        const minis = Math.floor(Math.random() * 5) + 3;
+        for (let j = 0; j < minis; j++) {
+          const mAng = Math.random() * Math.PI * 2, mDist = r + Math.random() * 15;
+          sCtx.beginPath();
+          sCtx.arc(x + Math.cos(mAng) * mDist, y + Math.sin(mAng) * mDist, Math.random() * (r / 3) + 1, 0, Math.PI * 2);
+          sCtx.fill();
+        }
+        sCtx.restore();
+      }
+    }
+
+    function animate(now = performance.now()) {
+      ctx.clearRect(0, 0, fireworksCanvas.width, fireworksCanvas.height);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.alpha -= p.decay;
+        if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = '#fff';
+        ctx.shadowBlur = 10; ctx.shadowColor = '#fff';
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      const floorY = innerHeight - 45;
+      for (const m of miniMushrooms) {
+        if (!m.on && now >= m.t) m.on = true;
+        if (!m.on) { m.el.style.opacity = '0'; continue; }
+
+        m.el.style.opacity = '1';
+        m.x += m.vx; m.y += m.vy; m.vy += m.g; m.rot += m.vRot;
+        if (m.y > floorY) {
+          m.y = floorY; m.vy *= -0.35; m.vx *= 0.82; m.vRot *= 0.7;
+          if (Math.abs(m.vy) < 0.8) m.vy = 0;
+        }
+        m.el.style.transform = `translate3d(${m.x}px,${m.y}px,0) scale(${m.s}) rotate(${m.rot}deg)`;
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
